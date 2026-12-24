@@ -20,56 +20,35 @@ uses `SendInput`. Camera images are processed on your computer and are never sav
 
 ## Requirements
 
-- Linux or Windows 10/11, Python 3.12 or newer, a webcam
-- Linux: write access to `/dev/uinput` (step 2 below)
+- Linux (Python 3.12 to 3.14) or 64-bit Windows 10/11, and a webcam
 - Linux, optional: `v4l-utils`, which lets MouseKontrol stop the camera from dropping its FPS in dim light
 
 macOS is not supported.
 
 ## Install on Linux
 
-1. Get the code and install it:
-
-   ```bash
-   git clone https://github.com/salihogz/MouseKontrol.git
-   cd MouseKontrol
-   python3 -m venv .venv
-   .venv/bin/pip install -e .
-   ```
-
-2. Allow the virtual mouse (once):
-
-   ```bash
-   sudo cp udev/60-mousekontrol-uinput.rules /etc/udev/rules.d/
-   sudo modprobe uinput
-   sudo udevadm control --reload-rules
-   sudo udevadm trigger /dev/uinput
-   ```
-
-   If `test -w /dev/uinput && echo OK` does not print `OK`, log out and back in.
-
-3. Add it to your application menu (optional):
-
-   ```bash
-   scripts/install_desktop.sh      # --remove undoes it
-   ```
-
-## Install on Windows (untested with a real camera)
-
-In PowerShell, inside the downloaded MouseKontrol folder:
-
-```powershell
-py -m venv .venv
-.venv\Scripts\pip install -e .
-.venv\Scripts\mousekontrol-gui
+```bash
+curl -fsSLO https://github.com/salihogz/MouseKontrol/releases/latest/download/install.sh
+bash install.sh
 ```
+
+It downloads about 400 MB into `~/.local/share/mousekontrol` and adds MouseKontrol to your
+application menu. With `sudo`, and after asking, it installs missing system packages and one udev
+rule that lets you create the virtual mouse. Run it again to update; `bash install.sh --remove`
+removes it.
+
+## Install on Windows (experimental: untested with a real camera)
+
+Download [`MouseKontrol-Setup.exe`](https://github.com/salihogz/MouseKontrol/releases/latest/download/MouseKontrol-Setup.exe)
+and run it. Python is not needed. The file is not signed, so Windows may warn about an unknown
+publisher: **More info**, then **Run anyway**. Remove it from Windows **Settings > Apps**.
 
 Windows ignores MouseKontrol over programs that run as administrator, unless MouseKontrol runs as
 administrator too. The background service and `mousekontrolctl` are Linux-only.
 
 ## Use
 
-Open MouseKontrol from the menu or run `.venv/bin/mousekontrol-gui`, then press **Activate**.
+Open MouseKontrol from the menu, then press **Activate**.
 
 - **Status:** camera preview, and the Activate/Pause button
 - **Gestures**, **Camera and cursor:** settings. Changes apply immediately; those marked `↻` need
@@ -79,6 +58,8 @@ Open MouseKontrol from the menu or run `.venv/bin/mousekontrol-gui`, then press 
 The window is available in English and Turkish; choose the language at the bottom left.
 
 ### Without the window (Linux)
+
+This needs a copy set up as in [Development](#development):
 
 ```bash
 scripts/install_service.sh                      # --remove undoes it
@@ -95,7 +76,7 @@ On Windows: `%APPDATA%\mousekontrol\config.yaml` and `%LOCALAPPDATA%\mousekontro
 
 ## Troubleshooting
 
-- **No access to the virtual mouse device:** repeat step 2 of the Linux installation.
+- **No access to the virtual mouse device:** run `install.sh` again, then log out and back in.
 - **`libGLESv2.so.2` not found (Linux):** install it; on Debian and Ubuntu: `sudo apt install libgles2`.
 - **FPS stays around 15:** install `v4l-utils` and use more light.
 - **The camera keeps disconnecting:** often USB power saving. MouseKontrol reconnects by itself;
@@ -105,8 +86,25 @@ On Windows: `%APPDATA%\mousekontrol\config.yaml` and `%LOCALAPPDATA%\mousekontro
 ## Development
 
 ```bash
+git clone https://github.com/salihogz/MouseKontrol.git
+cd MouseKontrol
+python3 -m venv .venv
+.venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests/unit
 ```
+
+To run it from this copy (`.venv/bin/mousekontrol-gui`) without having used `install.sh`, allow the
+virtual mouse once:
+
+```bash
+sudo cp udev/60-mousekontrol-uinput.rules /etc/udev/rules.d/
+sudo modprobe uinput
+sudo udevadm control --reload-rules
+sudo udevadm trigger /dev/uinput
+```
+
+`scripts/install_desktop.sh` adds this copy to the application menu. On Windows use `py -m venv .venv`
+and `.venv\Scripts\` instead of `.venv/bin/`.
 
 - A new gesture is one module in `src/mousekontrol/gestures/`; it is found automatically.
 - Interface texts are English in the code, with Turkish in `src/mousekontrol/i18n_tr.py`.

@@ -143,5 +143,27 @@ class TestMain(unittest.TestCase):
         self.assertEqual(box.call_args.args[1], "Invalid settings file")
 
 
+class TestSelfTest(unittest.TestCase):
+    def _run(self, *args):
+        with mock.patch.object(sys, "argv", ["mousekontrol-gui", "--self-test", *args]), \
+                mock.patch("sys.stdout", None):      # as in a Windows program without a console
+            return gui_app.main()
+
+    def test_reports_success_without_touching_the_users_settings(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": folder, "APPDATA": folder}):
+            report = Path(folder) / "report.txt"
+            self.assertEqual(self._run(str(report)), 0, report.read_text(encoding="utf-8"))
+            self.assertIn("self-test OK", report.read_text(encoding="utf-8"))
+            self.assertEqual([p.name for p in Path(folder).iterdir()], ["report.txt"])
+
+    def test_reports_a_failure_with_its_reason(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch("mousekontrol.tracking.HandTracker", side_effect=RuntimeError("no model")):
+            report = Path(folder) / "report.txt"
+            self.assertEqual(self._run(str(report)), 1)
+            self.assertIn("no model", report.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

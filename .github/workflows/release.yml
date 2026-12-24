@@ -1,0 +1,78 @@
+# Builds and tries the Windows installer and install.sh. A v* tag also puts both in a DRAFT
+# release; publishing it stays a manual step.
+name: installers
+on:
+  push:
+    branches: [main, kurulum]
+    paths: [install.sh, "packaging/**", pyproject.toml, .github/workflows/release.yml]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: packaging/requirements.txt
+      - run: |
+          pip install --no-deps -r packaging/requirements.txt
+          pip install --no-deps .
+          pip install pyinstaller==6.22.3
+      - run: pyinstaller --noconfirm packaging/windows/MouseKontrol.spec
+      - name: Build the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          $version = python -c "import mousekontrol; print(mousekontrol.__version__)"
+          & $iscc /Qp "/DAppVersion=$version" packaging\windows\MouseKontrol.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item dist\MouseKontrol-Setup.exe | ForEach-Object { "$($_.Name): $([int]($_.Length / 1MB)) MB" }
+      - name: Install, start and remove it
+        run: ./packaging/windows/try_installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MouseKontrol-Setup
+          path: dist/MouseKontrol-Setup.exe
+          retention-days: 7
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "debian:13", "fedora:latest", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD:/repo:ro" "${{ matrix.image }}" bash /repo/packaging/try_install.sh
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MouseKontrol-Setup
+      - run: |
+          grep -qxF "	readonly VERSION=${TAG#v}" install.sh
+          sha256sum MouseKontrol-Setup.exe install.sh | tee SHA256SUMS.txt
+          gh release create "$TAG" --draft --verify-tag --title "MouseKontrol ${TAG#v}" --generate-notes \
+            MouseKontrol-Setup.exe install.sh SHA256SUMS.txt

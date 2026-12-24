@@ -21,49 +21,29 @@ bilgisayarınızda işlenir, hiçbir yere kaydedilmez ya da gönderilmez.
 
 ## Gereksinimler
 
-- Linux ya da Windows 10/11, Python 3.12 ya da üstü, web kamerası
-- Linux: `/dev/uinput` için yazma izni (aşağıdaki 2. adım)
+- Linux (Python 3.12 - 3.14) ya da 64 bit Windows 10/11 ve web kamerası
 - Linux, isteğe bağlı: `v4l-utils`; kameranın loş ışıkta FPS düşürmesini engellemek için kullanılır
 
 macOS desteklenmiyor.
 
 ## Linux'ta kurulum
 
-1. Kodu indirip kurun:
-
-   ```bash
-   git clone https://github.com/salihogz/MouseKontrol.git
-   cd MouseKontrol
-   python3 -m venv .venv
-   .venv/bin/pip install -e .
-   ```
-
-2. Sanal fareye izin verin (bir kez):
-
-   ```bash
-   sudo cp udev/60-mousekontrol-uinput.rules /etc/udev/rules.d/
-   sudo modprobe uinput
-   sudo udevadm control --reload-rules
-   sudo udevadm trigger /dev/uinput
-   ```
-
-   `test -w /dev/uinput && echo OK` komutu `OK` yazmıyorsa oturumu kapatıp açın.
-
-3. Uygulama menüsüne ekleyin (isteğe bağlı):
-
-   ```bash
-   scripts/install_desktop.sh      # geri almak için: --remove
-   ```
-
-## Windows'ta kurulum (gerçek kamerayla denenmedi)
-
-PowerShell'de, indirilen MouseKontrol klasörünün içinde:
-
-```powershell
-py -m venv .venv
-.venv\Scripts\pip install -e .
-.venv\Scripts\mousekontrol-gui
+```bash
+curl -fsSLO https://github.com/salihogz/MouseKontrol/releases/latest/download/install.sh
+bash install.sh
 ```
+
+Yaklaşık 400 MB indirip `~/.local/share/mousekontrol` içine kurar ve MouseKontrol'ü uygulama menüsüne
+ekler. Size sorduktan sonra `sudo` ile eksik sistem paketlerini ve sanal fareyi oluşturmanıza izin
+veren tek bir udev kuralını kurar. Güncellemek için yeniden çalıştırın; kaldırmak için:
+`bash install.sh --remove`.
+
+## Windows'ta kurulum (deneysel: gerçek kamerayla denenmedi)
+
+[`MouseKontrol-Setup.exe`](https://github.com/salihogz/MouseKontrol/releases/latest/download/MouseKontrol-Setup.exe)
+dosyasını indirip çalıştırın. Python gerekmez. Dosya imzasız olduğu için Windows bilinmeyen yayıncı
+uyarısı verebilir: **Ek bilgi**, sonra **Yine de çalıştır**. Kaldırmak için Windows
+**Ayarlar > Uygulamalar**.
 
 Windows, yönetici olarak çalışan programların üzerinde MouseKontrol'ü yok sayar; bunun için
 MouseKontrol'ün de yönetici olarak çalışması gerekir. Arka plan servisi ve `mousekontrolctl`
@@ -71,8 +51,7 @@ yalnızca Linux'ta vardır.
 
 ## Kullanım
 
-MouseKontrol'ü menüden açın ya da `.venv/bin/mousekontrol-gui` çalıştırın, sonra
-**Etkinleştir**'e basın.
+MouseKontrol'ü menüden açın, sonra **Etkinleştir**'e basın.
 
 - **Durum:** kamera önizlemesi ve Etkinleştir/Duraklat düğmesi
 - **Hareketler**, **Kamera ve imleç:** ayarlar. Değişiklikler hemen uygulanır; `↻` işaretli
@@ -82,6 +61,8 @@ MouseKontrol'ü menüden açın ya da `.venv/bin/mousekontrol-gui` çalıştır�
 Pencere İngilizce ve Türkçe kullanılabilir; dil sol alttan seçilir.
 
 ### Pencere olmadan (Linux)
+
+[Geliştirme](#geliştirme) bölümündeki gibi kurulmuş bir kopya gerekir:
 
 ```bash
 scripts/install_service.sh                      # geri almak için: --remove
@@ -98,7 +79,7 @@ Windows'ta: `%APPDATA%\mousekontrol\config.yaml` ve `%LOCALAPPDATA%\mousekontrol
 
 ## Sorun giderme
 
-- **Sanal fare aygıtına erişilemiyor:** Linux kurulumunun 2. adımını yineleyin.
+- **Sanal fare aygıtına erişilemiyor:** `install.sh` dosyasını yeniden çalıştırın, sonra oturumu kapatıp açın.
 - **`libGLESv2.so.2` bulunamadı (Linux):** kurun; Debian ve Ubuntu'da: `sudo apt install libgles2`.
 - **FPS 15 civarında kalıyor:** `v4l-utils` kurun ve ortamı aydınlatın.
 - **Kamera sürekli kopuyor:** nedeni çoğunlukla USB güç tasarrufudur. MouseKontrol kendiliğinden
@@ -108,8 +89,25 @@ Windows'ta: `%APPDATA%\mousekontrol\config.yaml` ve `%LOCALAPPDATA%\mousekontrol
 ## Geliştirme
 
 ```bash
+git clone https://github.com/salihogz/MouseKontrol.git
+cd MouseKontrol
+python3 -m venv .venv
+.venv/bin/pip install -e .
 .venv/bin/python -m unittest discover -s tests/unit
 ```
+
+`install.sh` kullanmadan bu kopyayı çalıştıracaksanız (`.venv/bin/mousekontrol-gui`) sanal fareye bir
+kez izin verin:
+
+```bash
+sudo cp udev/60-mousekontrol-uinput.rules /etc/udev/rules.d/
+sudo modprobe uinput
+sudo udevadm control --reload-rules
+sudo udevadm trigger /dev/uinput
+```
+
+`scripts/install_desktop.sh` bu kopyayı uygulama menüsüne ekler. Windows'ta `py -m venv .venv` ve
+`.venv/bin/` yerine `.venv\Scripts\` kullanın.
 
 - Yeni hareket, `src/mousekontrol/gestures/` altında tek bir modüldür; kendiliğinden bulunur.
 - Arayüz metinleri kodda İngilizcedir, Türkçeleri `src/mousekontrol/i18n_tr.py` dosyasındadır.

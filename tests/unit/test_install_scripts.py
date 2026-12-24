@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import mousekontrol
+
 ROOT = Path(__file__).resolve().parents[2]
 ICON = "src/mousekontrol/data/mousekontrol.svg"
 
@@ -49,6 +51,71 @@ class TestInstallDesktop(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("unsupported character", result.stderr)
                 self.assertFalse(entry.exists())
+
+
+@unittest.skipUnless(sys.platform.startswith("linux") and hasattr(os, "geteuid") and os.geteuid(),
+                     "Linux, as a normal user")
+class TestInstaller(unittest.TestCase):
+    """install.sh without a download; the full installation runs in packaging/try_install.sh (CI)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.home = Path(folder.name)
+        self.data = self.home / ".local/share"
+
+    def _run(self, *args, lang="C"):
+        # No sudo in PATH: these tests must not be able to change the system.
+        tools = self.home / "tools"
+        if not tools.exists():
+            tools.mkdir()
+            for name in ("bash", "uname", "rm", "rmdir", "grep"):
+                (tools / name).symlink_to(shutil.which(name))
+        return subprocess.run([shutil.which("bash"), str(ROOT / "install.sh"), *args],
+                              env={"PATH": str(tools), "HOME": str(self.home), "LANG": lang},
+                              stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8")
+
+    def _entry(self, program):
+        entry = self.data / "applications/mousekontrol.desktop"
+        entry.parent.mkdir(parents=True, exist_ok=True)
+        entry.write_text(f'[Desktop Entry]\nExec="{program}"\n')
+        return entry
+
+    def test_remove_deletes_the_installation_and_keeps_settings_and_other_files(self):
+        base = self.data / "mousekontrol"
+        (base / "app-abcdefgh/bin").mkdir(parents=True)
+        (base / "current").symlink_to("app-abcdefgh")
+        (base / "models").mkdir()
+        settings = self.home / ".config/mousekontrol/config.yaml"
+        settings.parent.mkdir(parents=True)
+        settings.write_text("x")
+        entry = self._entry(base / "current/bin/mousekontrol-gui")
+        result = self._run("--remove")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([p.name for p in base.iterdir()], ["models"])
+        self.assertFalse(entry.exists())
+        self.assertTrue(settings.exists())
+
+    def test_remove_keeps_a_menu_entry_of_another_copy(self):
+        entry = self._entry("/somewhere/MouseKontrol/.venv/bin/mousekontrol-gui")
+        self.assertEqual(self._run("--remove").returncode, 0)
+        self.assertTrue(entry.exists())
+
+    def test_an_unknown_option_changes_nothing(self):
+        result = self._run("--rmove")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Usage", result.stderr)
+        self.assertEqual([p.name for p in self.home.iterdir()], ["tools"])
+
+    def test_messages_follow_the_system_language(self):
+        self.assertIn("was removed", self._run("--remove").stdout)
+        self.assertIn("kaldırıldı", self._run("--remove", lang="tr_TR.UTF-8").stdout)
+
+    def test_the_version_matches_the_package(self):
+        self.assertIn(f"readonly VERSION={mousekontrol.__version__}\n",
+                      (ROOT / "install.sh").read_text(encoding="utf-8"))
+        self.assertIn(f'version = "{mousekontrol.__version__}"',
+                      (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 
 class TestModelLicense(unittest.TestCase):

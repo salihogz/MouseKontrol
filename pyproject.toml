@@ -18,7 +18,8 @@ dependencies = [
     "evdev>=1.7; sys_platform == 'linux'",
     "pyyaml>=6.0",
     "ruamel.yaml>=0.18",
-    "PySide6>=6.7",
+    # Not PySide6: that adds ~175 MB of modules (QtWebEngine and others) MouseKontrol never uses.
+    "PySide6-Essentials>=6.7",
 ]
 
 [project.scripts]

@@ -45,7 +45,8 @@ if [[ ${1-} == --remove ]]; then
 fi
 [[ -z ${1-} ]] || { echo "Usage: $0 [--remove]" >&2; exit 1; }
 
-readonly EXEC_BIN=$ROOT/.venv/bin/mousekontrol-gui
+# install.sh sets MOUSEKONTROL_GUI to the program it installed elsewhere.
+readonly EXEC_BIN=${MOUSEKONTROL_GUI:-$ROOT/.venv/bin/mousekontrol-gui}
 [[ -x $EXEC_BIN ]] || {
 	echo "ERROR: $EXEC_BIN not found. First run:  python3 -m venv .venv && .venv/bin/pip install -e ." >&2
 	exit 1

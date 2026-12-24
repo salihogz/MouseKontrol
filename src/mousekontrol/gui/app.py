@@ -37,6 +37,9 @@ def bootstrap_qt():
 
 def main() -> int:
     app = bootstrap_qt()
+    if sys.argv[1:2] == ["--self-test"]:
+        from .self_test import run
+        return run(*sys.argv[2:3])
 
     from PySide6.QtCore import QLockFile
     from PySide6.QtWidgets import QMessageBox
