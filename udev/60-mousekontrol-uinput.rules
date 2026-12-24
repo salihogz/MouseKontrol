@@ -1,0 +1,4 @@
+# Lets the user logged in at this computer create MouseKontrol's virtual mouse.
+# uaccess grants it to the active local session only, so nobody has to join the 'input' group
+# (whose members can read every keyboard). The file number must stay below 73.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

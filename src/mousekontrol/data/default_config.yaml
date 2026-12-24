@@ -1,0 +1,108 @@
+# MouseKontrol default configuration.
+# Copied to ~/.config/mousekontrol/config.yaml on first run (see config.ensure_config_exists).
+# Edit the copy, not this file - this is the packaged template.
+# ASCII-only on purpose: this file is read via Path.read_text(); see config.py's
+# ensure_config_exists() docstring for why a stray non-ASCII byte here can crash config
+# loading once LC_ALL=C is forced.
+
+camera:
+  index: 0
+  width: 640
+  height: 480
+  fps: 30
+  # Many webcams drop from 30 to 15 fps in dim light on their own (exposure_dynamic_framerate).
+  # true = keep the frame rate fixed (Linux, needs v4l2-ctl / v4l-utils); false = camera default.
+  disable_dynamic_framerate: true
+  # Faz 3 (camera resilience): consecutive failed reads before reconnecting, and the
+  # reconnect backoff schedule in seconds (last value repeats once exhausted).
+  read_failure_threshold: 5
+  reconnect_backoff_s: [1.0, 2.0, 5.0, 10.0]
+  # No new frame within this long -> processor treats it like a lost hand (releases any
+  # held button; see capture.py / Mimari İlke #1).
+  stale_frame_timeout_s: 0.5
+
+tracking:
+  # model_path: left empty on purpose -> config.py resolves a sensible default
+  # (repo-local hand_landmarker.task in Faz 1, XDG data dir once packaged in Faz 6).
+  min_hand_detection_confidence: 0.75
+  min_hand_presence_confidence: 0.75
+  min_tracking_confidence: 0.75
+  # true = pinch ratios no longer change when the hand is rolled sideways. Shifts every ratio,
+  # so re-check the gesture thresholds (GUI Diagnostics tab) after switching it on.
+  aspect_correction: false
+
+motion:
+  # Tuned 2026-08-15 after real-world testing (see config.py's MotionConfig comment for the
+  # full explanation): higher roi_margin = higher gain (less hand movement needed to reach
+  # screen edges); lower min_cutoff = more smoothing (less jitter). Starting points, not
+  # final answers -- tune freely, no code change or restart-from-source needed.
+  smooth_beta: 0.03
+  min_cutoff: 0.006
+  max_delta: 0.28
+  max_jump_frames: 3
+  roi_margin_x: 0.32
+  roi_margin_y: 0.36
+
+gestures:
+  pinch_click:
+    enabled: true
+    priority: 100
+    # 0.27 -> 0.20 -> 0.23 -> 0.24 (2026-08-15), tuned against real "[DIAG] ratio range"
+    # log output. Still just a starting point for your own hand/camera -- keep an eye on
+    # those log lines if you want to fine-tune further.
+    click_enter_threshold: 0.24
+    click_exit_threshold: 0.32
+    precision_threshold: 0.42
+    drag_hold_time: 0.4
+    drag_min_hold_time: 0.25   # a shorter pinch is always a click, even if the hand moves
+    drag_dist_threshold: 15.0
+    release_debounce_frames: 2
+  right_click:   # ring finger + thumb pinch; cursor frozen during pinch, click fires on release
+    enabled: true
+    priority: 50
+    click_enter_threshold: 0.24
+    click_exit_threshold: 0.32
+    release_debounce_frames: 2
+    max_hold_time: 1.0   # pinch held longer than this (s) is cancelled, no click
+    ring_curl_min: 0.75   # ring reach ratio below this = ring tucked in (scroll pose), not a ring pinch
+  scroll:   # index+middle extended together, ring+pinky curled; hand up/down = scroll, cursor frozen
+    enabled: true
+    priority: 75
+    # Angle-invariant pose features (hand tilt toward the camera must not break detection):
+    straight_min_deg: 140.0    # index/middle PIP-joint angle at least this (180 = straight)
+    curl_max_deg: 105.0        # ring/pinky PIP-joint angle at most this (smaller = curl tighter)
+    together_threshold: 1.35    # index/middle fingertip spacing / knuckle spacing (smaller = closer together)
+    max_finger_angle_deg: 15.0 # index/middle finger directions may diverge at most this many degrees (V / spread rejected)
+    max_tilt_deg: 35.0         # scroll only while the palm is within this many degrees of facing the camera
+    max_roll_deg: 66.0         # fingers must point within this many degrees of straight up in the image (sideways hand rejected)
+    enter_frames: 2
+    exit_frames: 2
+    notches_per_pixel: 0.025   # 40 virtual-canvas px of hand travel per wheel notch
+    reengage_radius: 300.0     # after a scroll the cursor stays put until the hand is within this many px of it
+    reengage_timeout: 0.8      # ...or this many seconds pass
+    invert: true               # true = hand up scrolls down (user preference)
+
+input:
+  backend: auto   # evdev on Linux, win32 on Windows
+  device_name: "MouseKontrol Virtual Pointer"
+  # Virtual canvas for CursorMapper/EvdevBackend's internal pixel-space math. Does NOT need
+  # to match the real screen resolution -- libinput auto-scales via INPUT_PROP_POINTER.
+  virtual_width: 1920
+  virtual_height: 1080
+
+control:
+  # Faz 4: mousekontrolctl talks to this Unix socket. socket_path left empty on purpose ->
+  # config.py resolves it to $XDG_RUNTIME_DIR/mousekontrol/control.sock.
+  enabled: true
+  socket_path: ""
+
+daemon:
+  start_active: false
+
+gui:
+  language: auto   # auto (system language), en or tr
+
+logging:
+  level: INFO
+  max_bytes: 5000000
+  backup_count: 3

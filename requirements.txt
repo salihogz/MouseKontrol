@@ -1,0 +1,2 @@
+# The dependency list lives in pyproject.toml; this file only points to it.
+-e .

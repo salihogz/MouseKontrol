@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=MouseKontrol
+Name[tr]=MouseKontrol
+Comment=Control the mouse with your hand through the camera
+Comment[tr]=Kamera ile elinizle fare kontrolü
+# scripts/install_desktop.sh fills in @EXEC@ and @ICON@ with absolute paths: desktop entries do
+# not see the shell's PATH, so a command inside a venv is not found by its bare name.
+Exec="@EXEC@"
+Icon=@ICON@
+Terminal=false
+Categories=Utility;
+Keywords=mouse;hand;camera;gesture;fare;el;kamera;
+StartupNotify=true

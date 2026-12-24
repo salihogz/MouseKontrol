@@ -1,0 +1,33 @@
+# MouseKontrol systemd --user service unit. @EXEC@ is filled in by scripts/install_service.sh.
+
+[Unit]
+Description=MouseKontrol hand-tracking mouse control daemon
+# A deterministic startup failure (no /dev/uinput access, control socket held by another
+# instance) exits 1 and used to restart forever: 2 s RestartSec + ~0.75 s import is ~3.6
+# starts per 10 s, just under the default burst of 5, so the limiter never tripped while cv2
+# and mediapipe were re-imported and the camera re-opened in a loop. 5 starts per 60 s trips it.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+
+# Faz 0 locale fix: the MediaPipe Tasks API's internal graph naming crashes under a
+# tr_TR.UTF-8 locale unless the process's C locale is forced to 'C' -- see
+# tracking.py and baslat_final.sh, which export these same two variables for interactive runs.
+# Forgetting these here would silently reintroduce that exact crash under systemd.
+Environment=LC_ALL=C
+Environment=PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+
+ExecStart="@EXEC@"
+Restart=on-failure
+RestartSec=5
+
+# SIGTERM is systemd's default stop signal (ExecStop is unset -> systemd just sends
+# TERM, then KILL after TimeoutStopSec). daemon.py's main() maps SIGTERM onto the same
+# already-tested clean-shutdown path as SIGINT/Ctrl+C (see _raise_keyboard_interrupt) --
+# no TimeoutStopSec override needed here, real-hardware acceptance found shutdown completes
+# in well under a second even mid-reconnect-backoff (see docs/faz3_acceptance_report.md's D2).
+
+[Install]
+WantedBy=default.target
